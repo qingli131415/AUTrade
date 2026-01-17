@@ -1,0 +1,156 @@
+# 沪金期货 AI 智能策略系统 V3.0 配置文件
+
+# 项目基础配置
+project:
+  name: "AUTrade"
+  version: "3.0.0"
+  description: "沪金期货 AI 智能策略系统"
+
+# 数据源配置
+data_sources:
+  primary: "tushare"    # 主数据源
+  fallback: "akshare"   # 备用数据源
+  
+  tushare:
+    token: "9b8e92c7e310fa7ed5c89c1f8b591a93889ee80647a9ea300c93d844"  # 请替换为实际 token
+    futures_code: "AU.SHF"       # 沪金主力合约
+    
+  akshare:
+    enabled: true
+    
+  yfinance:
+    gold_etf: "GLD"
+    dxy_symbol: "DX-Y.NYB"
+    oil_symbol: "CL=F"
+
+# 数据缓存配置 (V3.0 新增)
+cache:
+  enabled: true
+  directory: "./data/cache"
+  strategies:
+    futures_daily:
+      max_age_hours: 12
+      refresh_after_close: true
+    macro_daily:
+      max_age_hours: 24
+    macro_weekly:
+      max_age_hours: 168
+  cleanup:
+    enabled: true
+    max_cache_size_mb: 500
+    retention_days: 90
+
+# 因子配置
+features:
+  technical:
+    ma_periods: [5, 20, 60]
+    ema_periods: [12, 26]
+    volatility_window: 20
+    atr_period: 14
+    
+  macd:
+    fast_period: 12
+    slow_period: 26
+    signal_period: 9
+    
+  fibonacci:
+    zigzag_threshold: 0.03
+    min_distance: 5
+    proximity_threshold: 0.02
+    
+  market_regime:
+    n_states: 3
+    features: ["return", "volatility", "volume_change"]
+
+# 模型配置
+model:
+  ensemble:
+    xgboost:
+      weight: 0.4
+      max_depth: 6
+      learning_rate: 0.05
+      n_estimators: 200
+    lightgbm:
+      weight: 0.4
+      num_leaves: 31
+      learning_rate: 0.05
+      n_estimators: 200
+    random_forest:
+      weight: 0.2
+      n_estimators: 200
+      max_depth: 10
+      
+  training:
+    window_years: 2
+    test_months: 3
+    retrain_frequency: "monthly"
+    cv_folds: 5
+    
+  target:
+    # 优化后参数 (原: 20d/3%/2%)
+    future_days: 10      # 缩短周期，更快响应
+    min_return: 0.02     # 2%收益目标
+    max_drawdown: 0.03   # 放宽回撤容忍
+
+# 模型监控配置 (V3.0 新增)
+monitoring:
+  enabled: true
+  database: "./data/monitor/predictions.db"
+  metrics:
+    - accuracy
+    - hit_rate
+    - avg_return
+    - sharpe_ratio
+  alert:
+    decay_threshold: 0.10
+    min_samples: 20
+    check_frequency: "weekly"
+  report:
+    auto_generate: true
+    output_dir: "./reports/monitoring"
+    format: ["markdown", "html"]
+
+# 策略配置
+strategy:
+  scoring:
+    ml_weight: 0.4
+    macd_weight: 0.2
+    fib_weight: 0.2
+    macro_weight: 0.1
+    regime_weight: 0.1
+    
+  signals:
+    strong_buy_threshold: 8
+    watch_threshold: 6
+    
+  risk:
+    stop_loss: 0.03
+    take_profit: 0.08
+    position_size: 1  # 固定1手
+
+# 回测配置
+backtest:
+  initial_capital: 100000
+  commission: 0.0002
+  slippage: 0.001
+  output_dir: "./reports/backtest"
+  
+  # V3.0 新增：基准对比配置
+  benchmarks:
+    buy_and_hold:
+      enabled: true
+    ma_crossover:
+      enabled: true
+      fast_period: 5
+      slow_period: 20
+    random_entry:
+      enabled: true
+      simulations: 100
+
+# 日志配置
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "./logs/autrade.log"
+  max_bytes: 10485760  # 10MB
+  backup_count: 5
